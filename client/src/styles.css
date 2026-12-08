@@ -1045,11 +1045,35 @@ button {
   gap: 10px;
 }
 
-.bundle-brand-name {
-  color: #171717;
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+.bundle-promo {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.bundle-promo-logo {
+  display: block;
+  flex: 0 0 auto;
+  width: 140px;
+  height: auto;
+}
+
+.bundle-promo-content {
+  display: grid;
+  gap: 8px;
+}
+
+.bundle-promo-content h3 {
+  margin: 0;
+  color: #2f4836;
+  font-size: 17px;
+}
+
+.bundle-promo-content p:last-child {
+  margin: 0;
+  color: #748078;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .lesson-card {
@@ -1649,6 +1673,11 @@ button {
   }
 
   .feature-notice {
+    flex-direction: column;
+  }
+
+  .bundle-promo {
+    align-items: flex-start;
     flex-direction: column;
   }
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import AuthPage from './AuthPage.jsx';
 import { apiRequest } from './api.js';
+import mtnLogo from './assets/mtn-logo.png';
 
 const growthStages = [
   { value: 'seeded', label: 'Seeded' },
@@ -983,6 +984,14 @@ function BundlesPage({
         <h2>MTN Data Bundles</h2>
         <p>Choose a bundle and pay securely through PayFast.</p>
       </section>
+      <section className="panel bundle-promo">
+        <img className="bundle-promo-logo" src={mtnLogo} alt="MTN" />
+        <div className="bundle-promo-content">
+          <p className="eyebrow">MTN DATA BUNDLES</p>
+          <h3>Stay connected with MTN</h3>
+          <p>Experience the power of connectivity with MTN data bundles. Whether you're working, learning or staying in touch, MTN keeps you connected to endless possibilities.</p>
+        </div>
+      </section>
       {(checkoutError || returnNotice) && (
         <div className={`feedback ${feedbackClass}`} role="status">
           {checkoutError || returnNotice}
@@ -1044,12 +1053,6 @@ function BundlesPage({
           <p className="eyebrow">CURRENT SUBSCRIPTION</p>
           <h3>{subscription === 'premium' ? 'Premium' : 'Basic'}</h3>
           <button className="button-secondary" onClick={onViewPlans}>View plan access</button>
-        </section>
-        <section className="panel mini-feature">
-          <p className="eyebrow">MTN DATA BUNDLES</p>
-          <span className="bundle-brand-name">MTN</span>
-          <h3>Keep your farm connected.</h3>
-          <p>Choose an MTN once-off or monthly bundle to stay connected to weather, crop records, and farm planning.</p>
         </section>
       </div>
       {isBundleAdmin && (
