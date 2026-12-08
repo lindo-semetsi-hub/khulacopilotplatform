@@ -10,6 +10,12 @@ import express from 'express';
 import { promisify } from 'node:util';
 import { db, initializeDatabase } from './db/index.js';
 import {
+  createDevelopmentVerificationCode,
+  developmentVerificationCodeLifetimeMs,
+  hashDevelopmentVerificationCode,
+  matchesDevelopmentVerificationCode
+} from './development-verification.js';
+import {
   bundleCatalog,
   createPayFastCheckout,
   isPayFastConfigured,
@@ -21,6 +27,8 @@ const app = express();
 const port = Number(process.env.PORT) || 3001;
 const scrypt = promisify(scryptCallback);
 const emailVerificationRequired = process.env.NODE_ENV === 'production';
+const developmentVerificationEnabled = !emailVerificationRequired;
+const developmentVerificationAttemptLimit = 5;
 const stages = [
   'seeded',
   'germination',
@@ -388,6 +396,7 @@ function safeUser(row) {
     mobileNumber: row.mobile_number,
     subscription: row.subscription,
     emailVerified: row.email_verified,
+    demoCodeVerified: row.demo_code_verified,
     isBundleAdmin: Boolean(bundleAdminEmail && row.email.toLowerCase() === bundleAdminEmail),
     createdAt: row.created_at
   };
@@ -529,7 +538,7 @@ async function requireAuth(request, response, next) {
 
     const result = await db.query(
       `SELECT u.id, u.email, u.mobile_number, u.subscription,
-              u.email_verified, u.created_at
+              u.email_verified, u.demo_code_verified, u.created_at
        FROM auth_sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = $1 AND s.expires_at > now()`,
@@ -585,15 +594,16 @@ app.post('/api/auth/register', limitAuthAttempts, async (request, response, next
     const verificationToken = emailVerificationRequired
       ? randomBytes(32).toString('base64url')
       : null;
-    const sessionToken = emailVerificationRequired
-      ? null
-      : randomBytes(32).toString('base64url');
+    const developmentCode = developmentVerificationEnabled
+      ? createDevelopmentVerificationCode()
+      : null;
     const user = await db.transaction(async (tx) => {
       const inserted = await tx.query(
         `INSERT INTO users
           (email, mobile_number, password_hash, subscription, email_verified)
          VALUES ($1, $2, $3, 'basic', FALSE)
-         RETURNING id, email, mobile_number, subscription, email_verified, created_at`,
+         RETURNING id, email, mobile_number, subscription, email_verified,
+                   demo_code_verified, created_at`,
         [email, mobileNumber, passwordHash]
       );
       if (emailVerificationRequired) {
@@ -608,11 +618,12 @@ app.post('/api/auth/register', limitAuthAttempts, async (request, response, next
         );
       } else {
         await tx.query(
-          'INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)',
+          `INSERT INTO development_verification_codes (user_id, code_hash, expires_at)
+           VALUES ($1, $2, $3)`,
           [
-            hashSessionToken(sessionToken),
             inserted.rows[0].id,
-            new Date(Date.now() + sessionDurationMs).toISOString()
+            hashDevelopmentVerificationCode(developmentCode),
+            new Date(Date.now() + developmentVerificationCodeLifetimeMs).toISOString()
           ]
         );
       }
@@ -627,11 +638,14 @@ app.post('/api/auth/register', limitAuthAttempts, async (request, response, next
         message: 'We sent a verification link to your email address.'
       });
     } else {
-      setSessionCookie(response, sessionToken);
+      console.info(
+        `[auth] Local demo verification code for ${user.email}: ${developmentCode} (expires in 15 minutes; this does not verify email ownership).`
+      );
       response.status(201).json({
-        verificationRequired: false,
-        user,
-        message: 'Account created. Email ownership is not verified in local development.'
+        verificationRequired: true,
+        verificationMethod: 'development-code',
+        email: user.email,
+        message: 'Account created. Enter the one-time demo code printed in the API terminal.'
       });
     }
   } catch (error) {
@@ -650,7 +664,7 @@ app.post('/api/auth/login', limitAuthAttempts, async (request, response, next) =
     const password = requiredText(body.password, 'Password');
     const result = await db.query(
       `SELECT id, email, mobile_number, password_hash, subscription,
-              email_verified, created_at
+              email_verified, demo_code_verified, created_at
        FROM users WHERE email = $1`,
       [email]
     );
@@ -666,10 +680,150 @@ app.post('/api/auth/login', limitAuthAttempts, async (request, response, next) =
       });
       return;
     }
+    if (developmentVerificationEnabled) {
+      const pendingVerification = await db.query(
+        'SELECT 1 FROM development_verification_codes WHERE user_id = $1',
+        [account.id]
+      );
+      if (pendingVerification.rows.length) {
+        response.status(403).json({
+          error: 'Enter the one-time demo code printed in the API terminal to finish registration.',
+          code: 'DEVELOPMENT_CODE_REQUIRED'
+        });
+        return;
+      }
+    }
 
     const token = await createSession(db, account.id);
     setSessionCookie(response, token);
     response.json(safeUser(account));
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post('/api/auth/verify-development-code', limitAuthAttempts, async (request, response, next) => {
+  try {
+    if (!developmentVerificationEnabled) {
+      response.status(404).json({ error: 'This verification method is not available.' });
+      return;
+    }
+
+    const email = requiredText(request.body?.email, 'Email').toLowerCase();
+    const code = requiredText(request.body?.code, 'Verification code');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) {
+      response.status(400).json({ error: 'Enter a valid email address and six-digit code.' });
+      return;
+    }
+
+    const sessionToken = randomBytes(32).toString('base64url');
+    const outcome = await db.transaction(async (tx) => {
+      const result = await tx.query(
+        `SELECT u.id, u.email, u.mobile_number, u.subscription,
+                u.email_verified, u.demo_code_verified, u.created_at,
+                v.code_hash, v.attempts, v.expires_at
+         FROM development_verification_codes v
+         JOIN users u ON u.id = v.user_id
+         WHERE u.email = $1
+         FOR UPDATE OF v`,
+        [email]
+      );
+      const pending = result.rows[0];
+      if (!pending) {
+        return { status: 400, error: 'The code is invalid or has expired.' };
+      }
+      if (new Date(pending.expires_at).getTime() <= Date.now()) {
+        return { status: 400, error: 'The code has expired. Request a new demo code.' };
+      }
+      if (pending.attempts >= developmentVerificationAttemptLimit) {
+        return { status: 429, error: 'Too many incorrect codes. Request a new demo code.' };
+      }
+      if (!matchesDevelopmentVerificationCode(code, pending.code_hash)) {
+        await tx.query(
+          `UPDATE development_verification_codes
+           SET attempts = attempts + 1
+           WHERE user_id = $1`,
+          [pending.id]
+        );
+        return { status: 400, error: 'The code is incorrect. Check the API terminal and try again.' };
+      }
+
+      await tx.query(
+        'UPDATE users SET demo_code_verified = TRUE WHERE id = $1',
+        [pending.id]
+      );
+      await tx.query(
+        'DELETE FROM development_verification_codes WHERE user_id = $1',
+        [pending.id]
+      );
+      await tx.query(
+        'INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)',
+        [
+          hashSessionToken(sessionToken),
+          pending.id,
+          new Date(Date.now() + sessionDurationMs).toISOString()
+        ]
+      );
+      return { user: { ...pending, demo_code_verified: true } };
+    });
+
+    if (outcome.error) {
+      response.status(outcome.status).json({ error: outcome.error });
+      return;
+    }
+    setSessionCookie(response, sessionToken);
+    response.json({
+      user: safeUser(outcome.user),
+      message: 'Demo code confirmed. Email ownership is still unverified.'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post('/api/auth/resend-development-code', limitAuthAttempts, async (request, response, next) => {
+  try {
+    if (!developmentVerificationEnabled) {
+      response.status(404).json({ error: 'This verification method is not available.' });
+      return;
+    }
+    const email = requiredText(request.body?.email, 'Email').toLowerCase();
+    const password = requiredText(request.body?.password, 'Password');
+    const result = await db.query(
+      `SELECT id, email, password_hash, demo_code_verified
+       FROM users
+       WHERE email = $1`,
+      [email]
+    );
+    const account = result.rows[0];
+    if (!account || !(await verifyPassword(password, account.password_hash))) {
+      response.status(401).json({ error: 'Email or password is incorrect.' });
+      return;
+    }
+    if (account.demo_code_verified) {
+      response.status(409).json({ error: 'This account has already completed demo verification.' });
+      return;
+    }
+
+    const code = createDevelopmentVerificationCode();
+    await db.query(
+      `INSERT INTO development_verification_codes (user_id, code_hash, attempts, expires_at)
+       VALUES ($1, $2, 0, $3)
+       ON CONFLICT (user_id)
+       DO UPDATE SET code_hash = EXCLUDED.code_hash,
+                     attempts = 0,
+                     expires_at = EXCLUDED.expires_at,
+                     created_at = now()`,
+      [
+        account.id,
+        hashDevelopmentVerificationCode(code),
+        new Date(Date.now() + developmentVerificationCodeLifetimeMs).toISOString()
+      ]
+    );
+    console.info(
+      `[auth] New local demo verification code for ${account.email}: ${code} (expires in 15 minutes; this does not verify email ownership).`
+    );
+    response.json({ message: 'A new one-time demo code was printed in the API terminal.' });
   } catch (error) {
     next(error);
   }
@@ -725,7 +879,7 @@ app.post('/api/auth/verify-email', async (request, response, next) => {
     const user = await db.transaction(async (tx) => {
       const verification = await tx.query(
         `SELECT u.id, u.email, u.mobile_number, u.subscription,
-                u.email_verified, u.created_at
+                u.email_verified, u.demo_code_verified, u.created_at
          FROM email_verifications v
          JOIN users u ON u.id = v.user_id
          WHERE v.token_hash = $1 AND v.expires_at > now()`,
@@ -780,7 +934,7 @@ app.get('/api/auth/me', async (request, response, next) => {
 
     const result = await db.query(
       `SELECT u.id, u.email, u.mobile_number, u.subscription,
-              u.email_verified, u.created_at
+              u.email_verified, u.demo_code_verified, u.created_at
        FROM auth_sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = $1 AND s.expires_at > now()`,

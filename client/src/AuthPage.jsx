@@ -11,6 +11,9 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
   const [resendEmail, setResendEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
+  const [developmentVerificationEmail, setDevelopmentVerificationEmail] = useState('');
+  const [developmentCode, setDevelopmentCode] = useState('');
+  const [resendingDevelopmentCode, setResendingDevelopmentCode] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -21,7 +24,10 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
         method: 'POST',
         body: JSON.stringify({ email, mobileNumber, password })
       });
-      if (mode === 'register' && result.verificationRequired) {
+      if (mode === 'register' && result.verificationMethod === 'development-code') {
+        setDevelopmentVerificationEmail(result.email);
+        setNotice(result.message);
+      } else if (mode === 'register' && result.verificationRequired) {
         setResendEmail(result.email);
         setNotice(result.message);
         setMode('login');
@@ -31,6 +37,9 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
       }
     } catch (requestError) {
       setError(requestError.message);
+      if (mode === 'login' && requestError.code === 'DEVELOPMENT_CODE_REQUIRED') {
+        setDevelopmentVerificationEmail(email);
+      }
       if (emailVerificationRequired && (
         requestError.code === 'EMAIL_NOT_VERIFIED' ||
         (mode === 'register' && requestError.status === 502)
@@ -46,6 +55,42 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
     setMode(nextMode);
     setError('');
     setNotice('');
+    setDevelopmentVerificationEmail('');
+    setDevelopmentCode('');
+  }
+
+  async function verifyDevelopmentCode(event) {
+    event.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      const result = await apiRequest('/api/auth/verify-development-code', {
+        method: 'POST',
+        body: JSON.stringify({ email: developmentVerificationEmail, code: developmentCode })
+      });
+      onAuthenticated(result.user);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function resendDevelopmentCode() {
+    setError('');
+    setNotice('');
+    setResendingDevelopmentCode(true);
+    try {
+      const result = await apiRequest('/api/auth/resend-development-code', {
+        method: 'POST',
+        body: JSON.stringify({ email: developmentVerificationEmail, password })
+      });
+      setNotice(result.message);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setResendingDevelopmentCode(false);
+    }
   }
 
   async function resendVerification() {
@@ -116,54 +161,91 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
         )}
         {notice && <div className="feedback feedback-success" role="status">{notice}</div>}
 
-        <form onSubmit={handleSubmit}>
-          <label>
-            Email address
-            <input
-              type="email"
-              name="email"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-            />
-          </label>
-          {mode === 'register' && (
+        {developmentVerificationEmail ? (
+          <div className="development-verification">
+            <p>
+              Enter the six-digit demo code printed in the API terminal for {developmentVerificationEmail}.
+              It expires after 15 minutes.
+            </p>
+            <form onSubmit={verifyDevelopmentCode}>
+              <label>
+                One-time demo code
+                <input
+                  type="text"
+                  name="developmentCode"
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  value={developmentCode}
+                  onChange={(event) => setDevelopmentCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                  required
+                />
+              </label>
+              <button className="button-primary" disabled={submitting}>
+                {submitting ? 'Checking code...' : 'Verify and continue'}
+              </button>
+            </form>
+            <button
+              type="button"
+              className="resend-link"
+              onClick={resendDevelopmentCode}
+              disabled={resendingDevelopmentCode || !password}
+            >
+              {resendingDevelopmentCode ? 'Generating...' : 'Generate a new code in the API terminal'}
+            </button>
+            <p className="auth-footnote">This local demo code does not verify ownership of your email address.</p>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit}>
             <label>
-              Mobile number
+              Email address
               <input
-                type="tel"
-                name="mobileNumber"
-                autoComplete="tel"
-                placeholder="e.g. +27 82 123 4567"
-                value={mobileNumber}
-                onChange={(event) => setMobileNumber(event.target.value)}
+                type="email"
+                name="email"
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
                 required
               />
             </label>
-          )}
-          <label>
-            Password
-            <input
-              type="password"
-              name="password"
-              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-              minLength={10}
-              maxLength={72}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-            />
             {mode === 'register' && (
-              <span className="field-hint">Use at least 10 characters.</span>
+              <label>
+                Mobile number
+                <input
+                  type="tel"
+                  name="mobileNumber"
+                  autoComplete="tel"
+                  placeholder="e.g. +27 82 123 4567"
+                  value={mobileNumber}
+                  onChange={(event) => setMobileNumber(event.target.value)}
+                  required
+                />
+              </label>
             )}
-          </label>
-          <button className="button-primary" disabled={submitting}>
-            {submitting
-              ? 'Please wait...'
-              : mode === 'register' ? 'Create Basic account' : 'Sign in'}
-          </button>
-        </form>
+            <label>
+              Password
+              <input
+                type="password"
+                name="password"
+                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                minLength={10}
+                maxLength={72}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+              {mode === 'register' && (
+                <span className="field-hint">Use at least 10 characters.</span>
+              )}
+            </label>
+            <button className="button-primary" disabled={submitting}>
+              {submitting
+                ? 'Please wait...'
+                : mode === 'register' ? 'Create Basic account' : 'Sign in'}
+            </button>
+          </form>
+        )}
 
         {emailVerificationRequired && resendEmail && mode === 'login' && (
           <button
@@ -179,7 +261,7 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
         <p className="auth-footnote">
           {emailVerificationRequired
             ? 'Email verification is required before sign-in. Check your inbox for the one-time link; it expires after 24 hours.'
-            : 'You can sign in as soon as your account is created.'}
+            : 'Local demo registration requires a one-time code printed in the API terminal.'}
         </p>
       </section>
     </main>

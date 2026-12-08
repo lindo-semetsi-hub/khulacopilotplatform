@@ -36,9 +36,11 @@ TLS verification.
 
 - Accounts register with an email address, mobile number, and password. New
   accounts start on Basic; passwords are stored as scrypt hashes.
-- In local development, registration signs the user in immediately so work can
-  continue without an email provider. The profile clearly marks the email as
-  unverified; accounts and farm data remain separated by user.
+- In local development, registration requires a six-digit, one-time demo code
+  printed in the API terminal. It expires after 15 minutes, allows five
+  attempts, and is stored as a hash. This demo step is not proof of email
+  ownership; the profile labels the email as unverified. Accounts and farm data
+  remain separated by user.
 - When `NODE_ENV=production`, registration requires a one-time Resend email
   verification link before sign-in. Links expire after 24 hours.
 - Before deploying, verify a sender domain in Resend and set `RESEND_API_KEY`,

@@ -1665,7 +1665,9 @@ function ProfilePage({ user, emailVerificationRequired }) {
                 ? 'Verified'
                 : emailVerificationRequired
                   ? 'Not verified'
-                  : 'Not required'}
+                  : user.demoCodeVerified
+                    ? 'Demo code confirmed; email not verified'
+                    : 'Not verified in local demo'}
             </dd>
           </div>
         </dl>
