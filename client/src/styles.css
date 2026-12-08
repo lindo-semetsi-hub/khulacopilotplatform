@@ -1367,6 +1367,10 @@ button {
   padding: 32px;
 }
 
+.premium-gate-image {
+  max-height: 260px;
+}
+
 .premium-gate h2 {
   margin: 0;
   color: #2c4633;

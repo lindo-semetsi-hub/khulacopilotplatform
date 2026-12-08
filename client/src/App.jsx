@@ -1557,6 +1557,13 @@ function PremiumGate({ feature, onViewPlans }) {
       <span className="feature-mark">P</span>
       <p className="eyebrow">PREMIUM FEATURE</p>
       <h2>{feature} is included with Premium</h2>
+      {feature === 'Learning hub' && (
+        <img
+          className="learning-hub-image premium-gate-image"
+          src={learningHubImage}
+          alt="Farmers learning together while checking crops and soil"
+        />
+      )}
       <p>Your current Basic plan includes Overview, farm and crop records, MTN Data Bundles, Weather Intelligence, and AI Assistant.</p>
       <button className="button-primary compact-button" onClick={onViewPlans}>Compare plans</button>
     </section>
