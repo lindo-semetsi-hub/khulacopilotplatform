@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import AuthPage from './AuthPage.jsx';
 import { apiRequest } from './api.js';
 import mtnLogo from './assets/mtn-logo.png';
+import learningHubImage from './assets/learning-hub-farmers.png';
 
 const growthStages = [
   { value: 'seeded', label: 'Seeded' },
@@ -1174,6 +1175,11 @@ function LearningPage() {
         <h2>Learning hub</h2>
         <p>Short, practical lessons for modern crop farming.</p>
       </section>
+      <img
+        className="learning-hub-image"
+        src={learningHubImage}
+        alt="Farmers learning together while checking crops and soil"
+      />
       <div className="lesson-grid">
         {lessons.map((lesson, index) => (
           <article className="panel lesson-card" key={lesson.title}>

@@ -1085,6 +1085,15 @@ button {
   overflow: hidden;
 }
 
+.learning-hub-image {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  border-radius: 16px;
+  object-fit: cover;
+  object-position: center 45%;
+}
+
 .lesson-number {
   position: absolute;
   top: 14px;
