@@ -3,6 +3,7 @@ import AuthPage from './AuthPage.jsx';
 import { apiRequest } from './api.js';
 import mtnLogo from './assets/mtn-logo.png';
 import learningHubImage from './assets/learning-hub-farmers.png';
+import marketplaceImage from './assets/marketplace-farmers.png';
 
 const growthStages = [
   { value: 'seeded', label: 'Seeded' },
@@ -1552,20 +1553,28 @@ function AssistantPage({ farm, cycles, assistantAvailable }) {
 }
 
 function PremiumGate({ feature, onViewPlans }) {
+  const isMarketplace = feature === 'Marketplace';
   return (
-    <section className="panel premium-gate">
-      <span className="feature-mark">P</span>
-      <p className="eyebrow">PREMIUM FEATURE</p>
-      <h2>{feature} is included with Premium</h2>
-      {feature === 'Learning hub' && (
-        <img
-          className="learning-hub-image premium-gate-image"
-          src={learningHubImage}
-          alt="Farmers learning together while checking crops and soil"
-        />
-      )}
-      <p>Your current Basic plan includes Overview, farm and crop records, MTN Data Bundles, Weather Intelligence, and AI Assistant.</p>
-      <button className="button-primary compact-button" onClick={onViewPlans}>Compare plans</button>
+    <section
+      className={`panel premium-gate ${isMarketplace ? 'marketplace-premium-gate' : ''}`}
+      style={isMarketplace ? {
+        backgroundImage: `linear-gradient(90deg, rgba(12, 20, 15, 0.76), rgba(12, 20, 15, 0.2)), url("${marketplaceImage}")`
+      } : undefined}
+    >
+      <div className={isMarketplace ? 'marketplace-gate-card' : ''}>
+        <span className="feature-mark">P</span>
+        <p className="eyebrow">PREMIUM FEATURE</p>
+        <h2>{feature} is included with Premium</h2>
+        {feature === 'Learning hub' && (
+          <img
+            className="learning-hub-image premium-gate-image"
+            src={learningHubImage}
+            alt="Farmers learning together while checking crops and soil"
+          />
+        )}
+        <p>Your current plan does not include access to the {feature}.</p>
+        <button className="button-primary compact-button" onClick={onViewPlans}>Compare plans</button>
+      </div>
     </section>
   );
 }

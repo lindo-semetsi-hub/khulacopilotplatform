@@ -1371,6 +1371,29 @@ button {
   max-height: 260px;
 }
 
+.marketplace-premium-gate {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 440px;
+  padding: 28px;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.marketplace-gate-card {
+  display: grid;
+  justify-items: start;
+  gap: 11px;
+  width: min(100%, 460px);
+  padding: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.2);
+}
+
 .premium-gate h2 {
   margin: 0;
   color: #2c4633;
