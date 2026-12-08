@@ -36,10 +36,10 @@ TLS verification.
 
 - Accounts register with an email address, mobile number, and password. New
   accounts start on Basic; passwords are stored as scrypt hashes.
-- In local development, registration requires a six-digit, one-time demo code
+- In local development, registration requires a six-digit, one-time code
   displayed on the registration page. It expires after 15 minutes, allows five
-  attempts, and is stored as a hash. This demo step is not proof of email
-  ownership; the profile labels the email as unverified. Accounts and farm data
+  attempts, and is stored as a hash. This step is not proof of email ownership;
+  the profile labels the email as unverified. Accounts and farm data
   remain separated by user.
 - When `NODE_ENV=production`, registration requires a one-time Resend email
   verification link before sign-in. Links expire after 24 hours.

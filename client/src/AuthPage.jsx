@@ -169,10 +169,10 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
         {developmentVerificationEmail ? (
           <div className="development-verification">
             <p>
-              Enter the six-digit demo code for {developmentVerificationEmail}. It expires after 15 minutes.
+              Enter the six-digit one-time code for {developmentVerificationEmail}. It expires after 15 minutes.
             </p>
             {displayedDevelopmentCode ? (
-              <div className="demo-code-display" aria-label="Your one-time demo code">
+              <div className="one-time-code-display" aria-label="Your one-time code">
                 <span>Your one-time code</span>
                 <strong>{displayedDevelopmentCode}</strong>
               </div>
@@ -181,7 +181,7 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
             )}
             <form onSubmit={verifyDevelopmentCode}>
               <label>
-                One-time demo code
+                One-time code
                 <input
                   type="text"
                   name="developmentCode"
@@ -208,7 +208,7 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
                 ? 'Generating...'
                 : displayedDevelopmentCode ? 'Generate a new code' : 'Get a one-time code'}
             </button>
-            <p className="auth-footnote">This local demo code does not verify ownership of your email address.</p>
+            <p className="auth-footnote">Email not verified.</p>
           </div>
         ) : (
           <form onSubmit={handleSubmit}>

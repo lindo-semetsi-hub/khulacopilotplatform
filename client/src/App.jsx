@@ -1663,11 +1663,7 @@ function ProfilePage({ user, emailVerificationRequired }) {
             <dd>
               {user.emailVerified
                 ? 'Verified'
-                : emailVerificationRequired
-                  ? 'Not verified'
-                  : user.demoCodeVerified
-                    ? 'Demo code confirmed; email not verified'
-                    : 'Not verified in local demo'}
+                : 'Email not verified'}
             </dd>
           </div>
         </dl>

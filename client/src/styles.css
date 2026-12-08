@@ -1578,7 +1578,7 @@ button {
   line-height: 1.55;
 }
 
-.demo-code-display {
+.one-time-code-display {
   display: grid;
   justify-items: center;
   gap: 5px;
@@ -1588,14 +1588,14 @@ button {
   background: var(--khula-raised);
 }
 
-.demo-code-display span {
+.one-time-code-display span {
   color: var(--khula-muted);
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
 }
 
-.demo-code-display strong {
+.one-time-code-display strong {
   color: var(--khula-text);
   font-size: 30px;
   font-variant-numeric: tabular-nums;

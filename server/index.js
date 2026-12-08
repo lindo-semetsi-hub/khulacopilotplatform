@@ -643,7 +643,7 @@ app.post('/api/auth/register', limitAuthAttempts, async (request, response, next
         verificationMethod: 'development-code',
         email: user.email,
         developmentCode,
-        message: 'Account created. Enter the one-time demo code shown on this page.'
+        message: 'Account created. Enter the one-time code shown on this page.'
       });
     }
   } catch (error) {
@@ -685,7 +685,7 @@ app.post('/api/auth/login', limitAuthAttempts, async (request, response, next) =
       );
       if (pendingVerification.rows.length) {
         response.status(403).json({
-          error: 'Enter the one-time demo code to finish registration.',
+          error: 'Enter the one-time code to finish registration.',
           code: 'DEVELOPMENT_CODE_REQUIRED'
         });
         return;
@@ -731,10 +731,10 @@ app.post('/api/auth/verify-development-code', limitAuthAttempts, async (request,
         return { status: 400, error: 'The code is invalid or has expired.' };
       }
       if (new Date(pending.expires_at).getTime() <= Date.now()) {
-        return { status: 400, error: 'The code has expired. Request a new demo code.' };
+        return { status: 400, error: 'The code has expired. Request a new one-time code.' };
       }
       if (pending.attempts >= developmentVerificationAttemptLimit) {
-        return { status: 429, error: 'Too many incorrect codes. Request a new demo code.' };
+        return { status: 429, error: 'Too many incorrect codes. Request a new one-time code.' };
       }
       if (!matchesDevelopmentVerificationCode(code, pending.code_hash)) {
         await tx.query(
@@ -772,7 +772,7 @@ app.post('/api/auth/verify-development-code', limitAuthAttempts, async (request,
     setSessionCookie(response, sessionToken);
     response.json({
       user: safeUser(outcome.user),
-      message: 'Demo code confirmed. Email ownership is still unverified.'
+      message: 'Code accepted. Your account is ready.'
     });
   } catch (error) {
     next(error);
@@ -799,7 +799,7 @@ app.post('/api/auth/resend-development-code', limitAuthAttempts, async (request,
       return;
     }
     if (account.demo_code_verified) {
-      response.status(409).json({ error: 'This account has already completed demo verification.' });
+      response.status(409).json({ error: 'This account has already completed code confirmation.' });
       return;
     }
 
@@ -819,7 +819,7 @@ app.post('/api/auth/resend-development-code', limitAuthAttempts, async (request,
       ]
     );
     response.json({
-      message: 'A new one-time demo code is ready.',
+      message: 'A new one-time code is ready.',
       developmentCode: code
     });
   } catch (error) {
