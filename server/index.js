@@ -638,14 +638,12 @@ app.post('/api/auth/register', limitAuthAttempts, async (request, response, next
         message: 'We sent a verification link to your email address.'
       });
     } else {
-      console.info(
-        `[auth] Local demo verification code for ${user.email}: ${developmentCode} (expires in 15 minutes; this does not verify email ownership).`
-      );
       response.status(201).json({
         verificationRequired: true,
         verificationMethod: 'development-code',
         email: user.email,
-        message: 'Account created. Enter the one-time demo code printed in the API terminal.'
+        developmentCode,
+        message: 'Account created. Enter the one-time demo code shown on this page.'
       });
     }
   } catch (error) {
@@ -687,7 +685,7 @@ app.post('/api/auth/login', limitAuthAttempts, async (request, response, next) =
       );
       if (pendingVerification.rows.length) {
         response.status(403).json({
-          error: 'Enter the one-time demo code printed in the API terminal to finish registration.',
+          error: 'Enter the one-time demo code to finish registration.',
           code: 'DEVELOPMENT_CODE_REQUIRED'
         });
         return;
@@ -745,7 +743,7 @@ app.post('/api/auth/verify-development-code', limitAuthAttempts, async (request,
            WHERE user_id = $1`,
           [pending.id]
         );
-        return { status: 400, error: 'The code is incorrect. Check the API terminal and try again.' };
+        return { status: 400, error: 'The code is incorrect. Check the code shown on this page and try again.' };
       }
 
       await tx.query(
@@ -820,10 +818,10 @@ app.post('/api/auth/resend-development-code', limitAuthAttempts, async (request,
         new Date(Date.now() + developmentVerificationCodeLifetimeMs).toISOString()
       ]
     );
-    console.info(
-      `[auth] New local demo verification code for ${account.email}: ${code} (expires in 15 minutes; this does not verify email ownership).`
-    );
-    response.json({ message: 'A new one-time demo code was printed in the API terminal.' });
+    response.json({
+      message: 'A new one-time demo code is ready.',
+      developmentCode: code
+    });
   } catch (error) {
     next(error);
   }

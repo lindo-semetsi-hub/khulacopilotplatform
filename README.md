@@ -37,7 +37,7 @@ TLS verification.
 - Accounts register with an email address, mobile number, and password. New
   accounts start on Basic; passwords are stored as scrypt hashes.
 - In local development, registration requires a six-digit, one-time demo code
-  printed in the API terminal. It expires after 15 minutes, allows five
+  displayed on the registration page. It expires after 15 minutes, allows five
   attempts, and is stored as a hash. This demo step is not proof of email
   ownership; the profile labels the email as unverified. Accounts and farm data
   remain separated by user.

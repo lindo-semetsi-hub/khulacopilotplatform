@@ -1565,6 +1565,43 @@ button {
   margin: 16px 0 0;
 }
 
+.development-verification {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.development-verification > p {
+  margin: 0;
+  color: var(--khula-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.demo-code-display {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 14px;
+  border: 1px solid var(--khula-border);
+  border-radius: 10px;
+  background: var(--khula-raised);
+}
+
+.demo-code-display span {
+  color: var(--khula-muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.demo-code-display strong {
+  color: var(--khula-text);
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2em;
+}
+
 .resend-link {
   margin-top: 16px;
   padding: 0;

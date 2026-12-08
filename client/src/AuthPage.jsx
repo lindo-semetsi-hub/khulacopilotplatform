@@ -12,7 +12,8 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
   const [developmentVerificationEmail, setDevelopmentVerificationEmail] = useState('');
-  const [developmentCode, setDevelopmentCode] = useState('');
+  const [enteredDevelopmentCode, setEnteredDevelopmentCode] = useState('');
+  const [displayedDevelopmentCode, setDisplayedDevelopmentCode] = useState('');
   const [resendingDevelopmentCode, setResendingDevelopmentCode] = useState(false);
 
   async function handleSubmit(event) {
@@ -26,6 +27,7 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
       });
       if (mode === 'register' && result.verificationMethod === 'development-code') {
         setDevelopmentVerificationEmail(result.email);
+        setDisplayedDevelopmentCode(result.developmentCode);
         setNotice(result.message);
       } else if (mode === 'register' && result.verificationRequired) {
         setResendEmail(result.email);
@@ -56,7 +58,8 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
     setError('');
     setNotice('');
     setDevelopmentVerificationEmail('');
-    setDevelopmentCode('');
+    setEnteredDevelopmentCode('');
+    setDisplayedDevelopmentCode('');
   }
 
   async function verifyDevelopmentCode(event) {
@@ -66,7 +69,7 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
     try {
       const result = await apiRequest('/api/auth/verify-development-code', {
         method: 'POST',
-        body: JSON.stringify({ email: developmentVerificationEmail, code: developmentCode })
+        body: JSON.stringify({ email: developmentVerificationEmail, code: enteredDevelopmentCode })
       });
       onAuthenticated(result.user);
     } catch (requestError) {
@@ -85,6 +88,8 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
         method: 'POST',
         body: JSON.stringify({ email: developmentVerificationEmail, password })
       });
+      setDisplayedDevelopmentCode(result.developmentCode);
+      setEnteredDevelopmentCode('');
       setNotice(result.message);
     } catch (requestError) {
       setError(requestError.message);
@@ -164,9 +169,16 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
         {developmentVerificationEmail ? (
           <div className="development-verification">
             <p>
-              Enter the six-digit demo code printed in the API terminal for {developmentVerificationEmail}.
-              It expires after 15 minutes.
+              Enter the six-digit demo code for {developmentVerificationEmail}. It expires after 15 minutes.
             </p>
+            {displayedDevelopmentCode ? (
+              <div className="demo-code-display" aria-label="Your one-time demo code">
+                <span>Your one-time code</span>
+                <strong>{displayedDevelopmentCode}</strong>
+              </div>
+            ) : (
+              <p>Generate a code below to display it here.</p>
+            )}
             <form onSubmit={verifyDevelopmentCode}>
               <label>
                 One-time demo code
@@ -177,8 +189,8 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
                   inputMode="numeric"
                   pattern="[0-9]{6}"
                   maxLength={6}
-                  value={developmentCode}
-                  onChange={(event) => setDevelopmentCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                  value={enteredDevelopmentCode}
+                  onChange={(event) => setEnteredDevelopmentCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
                   required
                 />
               </label>
@@ -192,7 +204,9 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
               onClick={resendDevelopmentCode}
               disabled={resendingDevelopmentCode || !password}
             >
-              {resendingDevelopmentCode ? 'Generating...' : 'Generate a new code in the API terminal'}
+              {resendingDevelopmentCode
+                ? 'Generating...'
+                : displayedDevelopmentCode ? 'Generate a new code' : 'Get a one-time code'}
             </button>
             <p className="auth-footnote">This local demo code does not verify ownership of your email address.</p>
           </div>
@@ -258,11 +272,11 @@ function AuthPage({ onAuthenticated, initialError, emailVerificationRequired }) 
           </button>
         )}
 
-        <p className="auth-footnote">
-          {emailVerificationRequired
-            ? 'Email verification is required before sign-in. Check your inbox for the one-time link; it expires after 24 hours.'
-            : 'Local demo registration requires a one-time code printed in the API terminal.'}
-        </p>
+        {emailVerificationRequired && (
+          <p className="auth-footnote">
+            Email verification is required before sign-in. Check your inbox for the one-time link; it expires after 24 hours.
+          </p>
+        )}
       </section>
     </main>
   );
